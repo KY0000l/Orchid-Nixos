@@ -1,5 +1,5 @@
 {
-  description = "Switch 2 emulators (Orchid, Lichii) packaged from their PGO AppImages";
+  description = "Nix-nx2-emulators: Lichii and CheezyEmu packaged from their PGO AppImages";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -12,15 +12,11 @@
     in
     {
       packages.${system} = {
-        inherit (emulators) orchid lichii;
-        default = emulators.orchid;
+        inherit (emulators) lichii cheezyemu;
+        default = emulators.lichii;
       };
 
       apps.${system} = {
-        orchid = {
-          type = "app";
-          program = "${emulators.orchid}/bin/orchid";
-        };
         lichii = {
           type = "app";
           program = "${emulators.lichii}/bin/lichii";
@@ -29,12 +25,12 @@
           type = "app";
           program = "${emulators.cheezyemu}/bin/cheezyemu";
         };
-        default = self.apps.${system}.orchid;
+        default = self.apps.${system}.lichii;
       };
 
-      # Adds pkgs.orchid and pkgs.lichii
+      # Adds pkgs.lichii and pkgs.cheezyemu
       overlays.default = final: _prev: {
-        inherit (final.callPackage ./package.nix { }) orchid lichii cheezyemu;
+        inherit (final.callPackage ./package.nix { }) lichii cheezyemu;
       };
     };
 }
