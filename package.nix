@@ -1,6 +1,6 @@
-# Provides both emulators as PGO AppImage wrappers:
-#   (callPackage ./package.nix { }).orchid
+# Provides the emulators as PGO AppImage wrappers:
 #   (callPackage ./package.nix { }).lichii
+#   (callPackage ./package.nix { }).cheezyemu
 {
   lib,
   appimageTools,
@@ -77,22 +77,6 @@ let
     };
 in
 {
-  orchid =
-    let
-      version = "0.9.3";
-    in
-    mkEmulator {
-      pname = "orchid";
-      inherit version;
-      src = fetchurl {
-        url = "https://github.com/MythosOfs/Orchid/releases/download/v${version}/orchid-v${version}-linux-x86_64-pgo.AppImage";
-        hash = "sha256-YCrHLIiC7cOgcA9+ZazES0PX07FolhxVCGPE5y3dw+E=";
-      };
-      description = "Experimental Nintendo Switch 2 emulator (PGO AppImage build)";
-      homepage = "https://github.com/MythosOfs/Orchid";
-      changelog = "https://github.com/MythosOfs/Orchid/releases/tag/v${version}";
-    };
-
   lichii =
     let
       build = "650";
@@ -122,6 +106,6 @@ in
       };
       description = "Experimental Nintendo Switch 2 emulator, CheezyEmu (PGO AppImage build)";
       homepage = "https://github.com/CheezerWheezer/CheezyEmu";
-      changelog = "https://github.com/zortos293/Lichii/releases/tag/test-${build}";
+      changelog = "https://github.com/CheezerWheezer/CheezyEmu/releases/tag/test-${build}";
     };
 }

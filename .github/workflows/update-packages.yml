@@ -1,0 +1,145 @@
+name: Update flake packages
+
+on:
+  schedule:
+    - cron: '23 10 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/**'
+      - '.github/workflows/update-packages.yml'
+      - 'package.nix'
+      - 'flake.nix'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test-updater:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts -p 'test_*.py'
+
+  update:
+    needs: test-updater
+    if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [lichii, cheezyemu, nixpkgs]
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+        with:
+          enable_kvm: false
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+      - name: Update pinned source or flake input
+        id: update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$TARGET" == nixpkgs ]]; then
+            nix flake update
+          else
+            python3 scripts/update_packages.py "$TARGET"
+          fi
+          if git diff --quiet -- package.nix flake.lock; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Evaluate the updated flake
+        if: steps.update.outputs.changed == 'true'
+        run: nix flake check --no-build --no-update-lock-file
+
+      - name: Build the updated emulator
+        if: steps.update.outputs.changed == 'true' && matrix.target != 'nixpkgs'
+        run: nix build --no-link --no-update-lock-file ".#$TARGET"
+
+      # Transfer only the validated diff; the build job has a read-only token.
+      - name: Save package update
+        run: git diff -- package.nix flake.lock > "$RUNNER_TEMP/update.patch"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: update-${{ matrix.target }}
+          path: ${{ runner.temp }}/update.patch
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    needs: update
+    if: always() && !cancelled() && github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [lichii, cheezyemu, nixpkgs]
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Retrieve validated update
+        id: patch
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        continue-on-error: true
+        with:
+          name: update-${{ matrix.target }}
+          path: ${{ runner.temp }}/validated-update
+
+      - name: Apply validated diff
+        if: steps.patch.outcome == 'success'
+        run: |
+          patch="$RUNNER_TEMP/validated-update/update.patch"
+          if [[ -s "$patch" ]]; then
+            if [[ "$TARGET" == nixpkgs ]]; then
+              git apply --include=flake.lock "$patch"
+            else
+              git apply --include=package.nix "$patch"
+            fi
+          fi
+
+      - name: Open or refresh update PR
+        if: steps.patch.outcome == 'success'
+        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7
+        with:
+          branch: automated-update/${{ matrix.target }}
+          base: ${{ github.event.repository.default_branch }}
+          delete-branch: true
+          add-paths: |
+            package.nix
+            flake.lock
+          commit-message: 'chore: update ${{ matrix.target }}'
+          title: 'chore: update ${{ matrix.target }}'
+          body: |
+            Automated update for ${{ matrix.target }}.
+
+            - Checks the existing upstream release channel for a compatible x86_64 PGO AppImage, or refreshes the nixpkgs lock.
+            - Evaluates the flake before opening the PR.
+            - For emulator updates, builds the updated emulator and verifies its pinned hash.
+            - nixpkgs-only updates are evaluation-checked; they do not download and build every AppImage.
+
+            Review the changes and merge when ready.
