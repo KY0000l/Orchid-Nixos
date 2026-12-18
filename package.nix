@@ -79,14 +79,14 @@ in
 {
   lichii =
     let
-      build = "650";
+      build = "715";
     in
     mkEmulator {
       pname = "lichii";
       version = build;
       src = fetchurl {
         url = "https://github.com/zortos293/Lichii/releases/download/build-${build}/lichii-linux-x86_64-pgo.AppImage";
-        hash = "sha256-7ehyaGh8nWz1T861PJlqC6vDEkVr+TTty/u/yhoWKKk=";
+        hash = "sha256-4Gh0FWsvtOZPlTTKL+ujgmmXRAtck4fDYytnYy1ri5A=";
       };
       description = "Experimental Nintendo Switch 2 emulator, Lichii (PGO AppImage build)";
       homepage = "https://github.com/zortos293/Lichii";
