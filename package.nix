@@ -95,14 +95,14 @@ in
 
   cheezyemu =
     let
-      build = "c1eecfd";
+      build = "e7c327f";
     in
     mkEmulator {
       pname = "cheezyemu";
       version = build;
       src = fetchurl {
         url = "https://github.com/CheezerWheezer/CheezyEmu/releases/download/test-${build}/cheezyemu-linux-x86_64-pgo.AppImage";
-        hash = "sha256-4S+Y+8HDTdPHncYFkCjVHLi+Z/zQxVxVQCtLWuCJoPg=";
+        hash = "sha256-rIgSm/XRKADEayAKNTpxJhlbsWEEG7BMoV+qVxkhxCk=";
       };
       description = "Experimental Nintendo Switch 2 emulator, CheezyEmu (PGO AppImage build)";
       homepage = "https://github.com/CheezerWheezer/CheezyEmu";
